@@ -761,9 +761,31 @@ background: var(--accent);
 border-radius: 2px;
 }
 
-/* PWA Install Button */
-.pwa-install-btn {
+/* Cloud Sync Button */
+.cloud-sync-btn {
     position: fixed;
+    top: 18px;
+    left: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    font-size: 1.2rem;
+    cursor: pointer;
+    z-index: 1001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+}
+.cloud-sync-btn.syncing { animation: spinCloud 1s linear infinite; }
+.cloud-sync-btn.offline { opacity: 0.5; }
+@keyframes spinCloud { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* PWA Install Button */
+.pwa-install-btn {    position: fixed;
     bottom: 80px;
     left: 50%;
     transform: translateX(-50%);
@@ -895,6 +917,11 @@ animation: slideUp 0.4s ease forwards;
 
 <!-- Toast Container -->
 <div id="toastContainer" class="toast-container"></div>
+
+<!-- Cloud Sync Button -->
+<button id="cloudSyncBtn" class="cloud-sync-btn" onclick="forceSync()" title="مزامنة">
+<span id="cloudSyncIcon">☁️</span>
+</button>
 
 <!-- PWA Install Button -->
 <button id="pwaInstallBtn" class="pwa-install-btn">📲 تثبيت التطبيق</button>
@@ -1192,13 +1219,54 @@ async function cloudPull() {
     } catch (e) { return null; }
 }
 
+function setSyncState(state) {
+    const btn = document.getElementById("cloudSyncBtn");
+    const icon = document.getElementById("cloudSyncIcon");
+    if (!btn || !icon) return;
+    btn.classList.remove("syncing", "offline");
+    if (state === "syncing") { icon.textContent = "☁️"; btn.classList.add("syncing"); }
+    else if (state === "ok") { icon.textContent = "✅"; }
+    else if (state === "offline") { icon.textContent = "❌"; btn.classList.add("offline"); }
+}
+
 async function cloudPush() {
+    setSyncState("syncing");
     try {
         const data = {};
         SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
         const payload = JSON.stringify({ updatedAt: Date.now(), data: data });
-        await fetch(CLOUD_URL, { method: "POST", body: payload });
-    } catch (e) { /* offline — will retry on next save */ }
+        const res = await fetch(CLOUD_URL, { method: "POST", body: payload });
+        if (!res.ok) throw new Error(res.status);
+        localStorage.setItem("lastDataUpdate", String(Date.now()));
+        setSyncState("ok");
+        return true;
+    } catch (e) {
+        setSyncState("offline");
+        return false;
+    }
+}
+
+async function forceSync() {
+    setSyncState("syncing");
+    const remote = await cloudPull();
+    if (remote && remote.updatedAt > 0) {
+        const localTs = parseInt(localStorage.getItem("lastDataUpdate")) || 0;
+        if ((remote.updatedAt - localTs) > 5000 && localHasData()) {
+            applyCloudData(remote.data);
+            showToast("تم جلب البيانات من السحابة", "info");
+        } else if (!localHasData()) {
+            applyCloudData(remote.data);
+        } else {
+            await cloudPush();
+            showToast("تم رفع البيانات للسحابة", "success");
+        }
+    } else if (localHasData()) {
+        const ok = await cloudPush();
+        showToast(ok ? "تم الرفع للسحابة ☁️" : "ما قدرش يوصل للسحابة ❌", ok ? "success" : "error");
+    } else {
+        setSyncState("offline");
+        showToast("السحابة خاوية وما كاين حتى بيانات محلية", "error");
+    }
 }
 
 function scheduleCloudSave() {
