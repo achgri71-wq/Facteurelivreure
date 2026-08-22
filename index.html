@@ -925,18 +925,18 @@ animation: slideUp 0.4s ease forwards;
 <label><i class="fas fa-user"></i> العامل</label>
 <select id="worker" required onchange="updateWorkerCostField()">
 <option value="">اختر العامل</option>
-<option value="حسان">حسان</option>
-<option value="حسين">حسين</option>
-<option value="محمد">محمد</option>
-<option value="محمد 2">محمد 2</option>
-<option value="سالم">سالم</option>
+<option value="HASSAN BRAHMI">HASSAN BRAHMI</option>
+<option value="khatri">khatri</option>
+<option value="Ahmad">Ahmad</option>
+<option value="MOHAMED LAZAAR">MOHAMED LAZAAR</option>
+<option value="mouhamed salem sidi">mouhamed salem sidi</option>
 <option value="سفيان">سفيان</option>
-<option value="سعيد">سعيد</option>
+<option value="MOHAMAD GHARIB">MOHAMAD GHARIB</option>
 <option value="عتمان">عتمان</option>
 <option value="عتمان 2">عتمان 2</option>
-<option value="عبد الرحمان">عبد الرحمان</option>
+<option value="ABDERHMANE">ABDERHMANE</option>
 <option value="علي">علي</option>
-<option value="املال">املال</option>
+<option value="AMLAL">AMLAL</option>
 <option value="هشام">هشام</option>
 <option value="عثمان">عثمان</option>
 </select>
@@ -997,18 +997,18 @@ animation: slideUp 0.4s ease forwards;
         <label><i class="fas fa-user"></i> العامل</label>
         <select id="inlineWorker" required onchange="updateInlineWorkerCostField()">
             <option value="">اختر العامل</option>
-            <option value="حسان">حسان</option>
-            <option value="حسين">حسين</option>
-            <option value="محمد">محمد</option>
-            <option value="محمد 2">محمد 2</option>
-            <option value="سالم">سالم</option>
+            <option value="HASSAN BRAHMI">HASSAN BRAHMI</option>
+            <option value="khatri">khatri</option>
+            <option value="Ahmad">Ahmad</option>
+            <option value="MOHAMED LAZAAR">MOHAMED LAZAAR</option>
+            <option value="mouhamed salem sidi">mouhamed salem sidi</option>
             <option value="سفيان">سفيان</option>
-            <option value="سعيد">سعيد</option>
+            <option value="MOHAMAD GHARIB">MOHAMAD GHARIB</option>
             <option value="عتمان">عتمان</option>
             <option value="عتمان 2">عتمان 2</option>
-            <option value="عبد الرحمان">عبد الرحمان</option>
+            <option value="ABDERHMANE">ABDERHMANE</option>
             <option value="علي">علي</option>
-            <option value="املال">املال</option>
+            <option value="AMLAL">AMLAL</option>
             <option value="هشام">هشام</option>
             <option value="عثمان">عثمان</option>
         </select>
@@ -1147,14 +1147,14 @@ animation: slideUp 0.4s ease forwards;
 <script>
 // Data
 const workerBaseCosts = {
-"حسان": 8, "سالم": 6, "سفيان": 8, "علي": 15, "عتمان": 15,
-"املال": 8, "محمد": 10, "محمد 2": 10, "حسين": 10, "سعيد": 10,
-"عبد الرحمان": 8, "هشام": 10, "عثمان": 10
+"HASSAN BRAHMI": 8, "mouhamed salem sidi": 6, "سفيان": 8, "علي": 15, "عتمان": 15,
+"AMLAL": 8, "Ahmad": 8, "MOHAMED LAZAAR": 8, "khatri": 10, "MOHAMAD GHARIB": 8,
+"ABDERHMANE": 8, "هشام": 10, "عثمان": 10
 };
 const normalPrices = { Eagle: 12, Sendit: 15, Flash: 13 };
 const premiumWorkers = ["هشام", "عتمان", "علي", "عثمان"];
 const companiesList = ["Eagle", "Sendit", "Flash"];
-const workerNames = ["حسان", "حسين", "محمد", "محمد 2", "سالم", "سفيان", "سعيد", "عتمان", "عتمان 2", "عبد الرحمان", "علي", "املال", "هشام", "عثمان"];
+const workerNames = ["HASSAN BRAHMI", "khatri", "Ahmad", "MOHAMED LAZAAR", "mouhamed salem sidi", "سفيان", "MOHAMAD GHARIB", "عتمان", "عتمان 2", "ABDERHMANE", "علي", "AMLAL", "هشام", "عثمان"];
 let orders = JSON.parse(localStorage.getItem("deliveryOrders")) || [];
 let savedReports = JSON.parse(localStorage.getItem("savedReports")) || [];
 let workerFinancials = JSON.parse(localStorage.getItem("workerFinancials")) || {};
@@ -1432,7 +1432,6 @@ function submitInlineOrder() {
     document.getElementById("inlineCollection2").value = '0';
     document.getElementById("inlineCompaniesContainer").innerHTML = '';
     addInlineCompany();
-    toggleInlineAddForm();
     renderWorkersList();
     showToast("تم الحفظ بنجاح");
 }
@@ -1440,7 +1439,7 @@ function submitInlineOrder() {
 function renderWorkersList() {
 const container = document.getElementById("workersList");
 const wData = {};
-const tSalem = orders.filter(o => o.worker === "سالم")
+const tSalem = orders.filter(o => o.worker === "mouhamed salem sidi")
 .reduce((s, o) => s + o.companies.reduce((qs, c) => qs + c.qty, 0), 0);
 orders.forEach(o => {
 const w = o.worker;
@@ -1453,14 +1452,14 @@ const col1 = o.collection1 || 0;
 const col2 = o.collection2 || 0;
 const tCol = o.totalCollection || (col1 + col2);
 let cost = 0;
-if (w === "عبد الرحمان") {
+if (w === "ABDERHMANE") {
 cost = del;
 } else {
 cost = q * o.workerCost;
 if ((w === "عثمان" || w === "عتمان" || w === "علي") && q >= 4) cost += 20;
-if (w === "حسان") cost += 2 * tSalem;
+if (w === "HASSAN BRAHMI") cost += 2 * tSalem;
 }
-const prof = w === "عبد الرحمان" ? del : del - cost;
+const prof = w === "ABDERHMANE" ? del : del - cost;
 wData[w].tQty += q;
 wData[w].tDel += del;
 wData[w].tCost += cost;
@@ -1698,12 +1697,12 @@ const w = o.worker;
 const q = o.companies.reduce((s, c) => s + c.qty, 0);
 const del = o.companies.reduce((s, c) => s + c.qty * c.price, 0);
 let cost = 0;
-if (w === "عبد الرحمان") { cost = del; }
+if (w === "ABDERHMANE") { cost = del; }
 else {
 cost = q * (o.workerCost || workerBaseCosts[w] || 6);
 if ((w === "عثمان" || w === "عتمان" || w === "علي") && q >= 4) cost += 20;
 }
-const prof = (w === "عبد الرحمان") ? del : del - cost;
+const prof = (w === "ABDERHMANE") ? del : del - cost;
 const col = o.totalCollection || (o.collection1 || 0) + (o.collection2 || 0);
 tOrd += q; tProf += prof; tCost += cost; tCol += col;
 if (!wStats[w]) wStats[w] = { orders: 0, profit: 0, cost: 0, collection: 0 };
@@ -1859,10 +1858,10 @@ const w = o.worker;
 if (!wData[w]) wData[w] = { Eagle: 0, Sendit: 0, Flash: 0, tQty: 0, tDel: 0, tCost: 0, tCol: 0, prof: 0 };
 const q = o.companies.reduce((s, c) => s + c.qty, 0);
 const del = o.companies.reduce((s, c) => s + c.qty * c.price, 0);
-const cost = w === "عبد الرحمان" ? del : q * o.workerCost;
+const cost = w === "ABDERHMANE" ? del : q * o.workerCost;
 wData[w].tQty += q; wData[w].tDel += del; wData[w].tCost += cost;
 wData[w].tCol += o.totalCollection || 0;
-wData[w].prof += w === "عبد الرحمان" ? del : del - cost;
+wData[w].prof += w === "ABDERHMANE" ? del : del - cost;
 o.companies.forEach(c => { if (wData[w][c.name] !== undefined) wData[w][c.name] += c.qty; });
 });
 let body = '';
@@ -1887,10 +1886,10 @@ const w = o.worker;
 if (!wData[w]) wData[w] = { Eagle: 0, Sendit: 0, Flash: 0, tQty: 0, tDel: 0, tCost: 0, tCol: 0, prof: 0 };
 const q = o.companies.reduce((s, c) => s + c.qty, 0);
 const del = o.companies.reduce((s, c) => s + c.qty * c.price, 0);
-const cost = w === "عبد الرحمان" ? del : q * o.workerCost;
+const cost = w === "ABDERHMANE" ? del : q * o.workerCost;
 wData[w].tQty += q; wData[w].tDel += del; wData[w].tCost += cost;
 wData[w].tCol += o.totalCollection || 0;
-wData[w].prof += w === "عبد الرحمان" ? del : del - cost;
+wData[w].prof += w === "ABDERHMANE" ? del : del - cost;
 o.companies.forEach(c => { if (wData[w][c.name] !== undefined) wData[w][c.name] += c.qty; });
 });
 for (const w in wData) {
