@@ -1235,7 +1235,7 @@ async function cloudPush() {
         const data = {};
         SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
         const payload = JSON.stringify({ updatedAt: Date.now(), data: data });
-        const res = await fetch(CLOUD_URL, { method: "POST", body: payload });
+        const res = await fetch(CLOUD_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: payload });
         if (!res.ok) throw new Error(res.status);
         localStorage.setItem("lastDataUpdate", String(Date.now()));
         setSyncState("ok");
