@@ -1162,6 +1162,95 @@ let companyCounter = 0;
 let inlineCompanyCounter = 0;
 let undoStack = JSON.parse(localStorage.getItem("undoStack")) || [];
 
+// ===== Cloud Sync (textdb.dev) — PC + Phone =====
+const CLOUD_URL = "https://textdb.dev/api/data/delivery-app-6d317bae52d4afab4980d9ba";
+const SYNC_KEYS = ["deliveryOrders", "savedReports", "workerFinancials"];
+let cloudSaveTimer = null;
+let suppressCloudSave = false;
+
+function readLocal(key, fallback) {
+    try {
+        const v = JSON.parse(localStorage.getItem(key));
+        return v === null || v === undefined ? fallback : v;
+    } catch (e) { return fallback; }
+}
+
+function localHasData() {
+    return SYNC_KEYS.some(k => k === "workerFinancials"
+        ? Object.keys(readLocal(k, {})).length > 0
+        : (readLocal(k, []) || []).length > 0);
+}
+
+async function cloudPull() {
+    try {
+        const res = await fetch(CLOUD_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return null;
+        const txt = (await res.text()).trim();
+        if (!txt) return null;
+        const parsed = JSON.parse(txt);
+        return parsed && parsed.data ? parsed : null;
+    } catch (e) { return null; }
+}
+
+async function cloudPush() {
+    try {
+        const data = {};
+        SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
+        const payload = JSON.stringify({ updatedAt: Date.now(), data: data });
+        await fetch(CLOUD_URL, { method: "POST", body: payload });
+    } catch (e) { /* offline — will retry on next save */ }
+}
+
+function scheduleCloudSave() {
+    if (suppressCloudSave) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(cloudPush, 2000);
+}
+
+function applyCloudData(data) {
+    suppressCloudSave = true;
+    orders = Array.isArray(data.deliveryOrders) ? data.deliveryOrders : [];
+    savedReports = Array.isArray(data.savedReports) ? data.savedReports : [];
+    workerFinancials = data.workerFinancials && typeof data.workerFinancials === "object" ? data.workerFinancials : {};
+    workerNames.forEach(name => {
+        if (!workerFinancials[name]) workerFinancials[name] = { received: 0, receivedConfirmed: false };
+    });
+    localStorage.setItem("deliveryOrders", JSON.stringify(orders));
+    localStorage.setItem("savedReports", JSON.stringify(savedReports));
+    localStorage.setItem("workerFinancials", JSON.stringify(workerFinancials));
+    suppressCloudSave = false;
+    if (document.getElementById('tabReport') && document.getElementById('tabReport').classList.contains('active')) renderWorkersList();
+    if (document.getElementById('tabSaved') && document.getElementById('tabSaved').classList.contains('active')) renderSavedReports();
+    showToast("تم مزامنة البيانات من السحابة", "info");
+}
+
+(async function initCloudSync() {
+    const remote = await cloudPull();
+    if (remote && remote.updatedAt > 0) {
+        if (!localHasData()) {
+            applyCloudData(remote.data);
+        } else {
+            const localTs = parseInt(localStorage.getItem("lastDataUpdate")) || 0;
+            if ((remote.updatedAt - localTs) > 5000) applyCloudData(remote.data);
+            else cloudPush();
+        }
+    } else if (localHasData()) {
+        cloudPush();
+    }
+})();
+
+(function hookSetItem() {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+        orig.call(this, k, v);
+        if (SYNC_KEYS.indexOf(k) !== -1) {
+            try { orig.call(this, "lastDataUpdate", String(Date.now())); } catch (e) {}
+            scheduleCloudSave();
+        }
+    };
+})();
+// ===== End Cloud Sync =====
+
 // Toast Function
 function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
