@@ -1319,6 +1319,28 @@ function applyCloudData(data) {
 })();
 // ===== End Cloud Sync =====
 
+// ===== Auto-pull cloud data every 15 seconds =====
+setInterval(async () => {
+    try {
+        const res = await fetch(CLOUD_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const txt = (await res.text()).trim();
+        if (!txt) return;
+        const parsed = JSON.parse(txt);
+        if (!parsed || !parsed.data) return;
+        const remoteTs = parsed.updatedAt || 0;
+        const localTs = parseInt(localStorage.getItem("lastDataUpdate")) || 0;
+        if (remoteTs > localTs + 3000) {
+            suppressCloudSave = true;
+            applyCloudData(parsed.data);
+            suppressCloudSave = false;
+            setSyncState("ok");
+            showToast("تم تحديث البيانات من السحابة", "info");
+        }
+    } catch (e) {}
+}, 15000);
+// ===== End Auto-pull =====
+
 // Toast Function
 function showToast(message, type = 'success') {
     const container = document.getElementById('toastContainer');
@@ -2070,7 +2092,18 @@ showToast("تم تصدير PDF");
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
-            .then(reg => console.log('SW Registered:', reg))
+            .then(reg => {
+                console.log('SW Registered:', reg);
+                reg.addEventListener('updatefound', () => {
+                    const newSW = reg.installing;
+                    newSW.addEventListener('statechange', () => {
+                        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+                            newSW.postMessage({ type: 'SKIP_WAITING' });
+                        }
+                    });
+                });
+                setInterval(() => reg.update(), 60000);
+            })
             .catch(err => console.log('SW Failed:', err));
     });
 }

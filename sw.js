@@ -1,6 +1,6 @@
-const CACHE_NAME = 'delivery-app-v4';
-const STATIC_CACHE = 'delivery-static-v4';
-const DYNAMIC_CACHE = 'delivery-dynamic-v4';
+const CACHE_NAME = 'delivery-app-v5';
+const STATIC_CACHE = 'delivery-static-v5';
+const DYNAMIC_CACHE = 'delivery-dynamic-v5';
 
 const STATIC_ASSETS = [
     './',
@@ -68,6 +68,22 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     if (request.method !== 'GET') return;
 
+    // Network-first for index.html and navigation requests
+    if (request.mode === 'navigate' || request.url.includes('index.html')) {
+        event.respondWith(
+            fetch(request).then((response) => {
+                if (response.ok) {
+                    const responseClone = response.clone();
+                    caches.open(DYNAMIC_CACHE).then((cache) => cache.put(request, responseClone));
+                }
+                return response;
+            }).catch(() => {
+                return caches.match(request).then((cached) => cached || caches.match('./index.html'));
+            })
+        );
+        return;
+    }
+
     event.respondWith(
         caches.match(request).then((cachedResponse) => {
             if (cachedResponse) {
@@ -87,7 +103,6 @@ self.addEventListener('fetch', (event) => {
                 }
                 return response;
             }).catch(() => {
-                if (request.mode === 'navigate') return caches.match('./index.html');
                 return new Response('Offline', { status: 503 });
             });
         })
