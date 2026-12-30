@@ -1196,6 +1196,7 @@ const CLOUD_URL = "https://textdb.dev/api/data/delivery-app-6d317bae52d4afab4980
 const SYNC_KEYS = ["deliveryOrders", "savedReports", "workerFinancials"];
 let cloudSaveTimer = null;
 let suppressCloudSave = false;
+let _cloudPushInFlight = false;
 
 function readLocal(key, fallback) {
     try {
@@ -1231,20 +1232,33 @@ function setSyncState(state) {
     else if (state === "offline") { icon.textContent = "❌"; btn.classList.add("offline"); }
 }
 
+function _buildCloudPayload() {
+    const data = {};
+    SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
+    return JSON.stringify({ updatedAt: Date.now(), data: data });
+}
+
 async function cloudPush() {
+    if (suppressCloudSave || _cloudPushInFlight) return false;
+    _cloudPushInFlight = true;
     setSyncState("syncing");
     try {
-        const data = {};
-        SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
-        const payload = JSON.stringify({ updatedAt: Date.now(), data: data });
-        const res = await fetch(CLOUD_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: payload });
+        const payload = _buildCloudPayload();
+        const res = await fetch(CLOUD_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: payload,
+            keepalive: true
+        });
         if (!res.ok) throw new Error(res.status);
-        localStorage.setItem("lastDataUpdate", String(Date.now()));
+        try { localStorage.setItem("lastDataUpdate", String(Date.now())); } catch (e) {}
         setSyncState("ok");
         return true;
     } catch (e) {
         setSyncState("offline");
         return false;
+    } finally {
+        _cloudPushInFlight = false;
     }
 }
 
@@ -1254,13 +1268,13 @@ async function forceSync() {
     if (remote && remote.updatedAt > 0) {
         const localTs = parseInt(localStorage.getItem("lastDataUpdate")) || 0;
         if ((remote.updatedAt - localTs) > 5000 && localHasData()) {
-            applyCloudData(remote.data);
+            applyCloudData(remote.data, remote.updatedAt);
             showToast("تم جلب البيانات من السحابة", "info");
         } else if (!localHasData()) {
-            applyCloudData(remote.data);
+            applyCloudData(remote.data, remote.updatedAt);
         } else {
-            await cloudPush();
-            showToast("تم رفع البيانات للسحابة", "success");
+            const ok = await cloudPush();
+            showToast(ok ? "تم رفع البيانات للسحابة" : "ما قدرش يوصل للسحابة ❌", ok ? "success" : "error");
         }
     } else if (localHasData()) {
         const ok = await cloudPush();
@@ -1271,13 +1285,31 @@ async function forceSync() {
     }
 }
 
-function scheduleCloudSave() {
+function scheduleCloudSave(delay = 1200) {
     if (suppressCloudSave) return;
     clearTimeout(cloudSaveTimer);
-    cloudSaveTimer = setTimeout(cloudPush, 2000);
+    cloudSaveTimer = setTimeout(() => { cloudPush(); }, delay);
 }
 
-function applyCloudData(data) {
+function flushCloudSave() {
+    if (suppressCloudSave) return;
+    if (!localHasData()) return;
+    clearTimeout(cloudSaveTimer);
+    const payload = _buildCloudPayload();
+    try { localStorage.setItem("lastDataUpdate", String(Date.now())); } catch (e) {}
+    try {
+        if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: "text/plain;charset=UTF-8" });
+            const ok = navigator.sendBeacon(CLOUD_URL, blob);
+            if (ok) { setSyncState("ok"); return; }
+        }
+    } catch (e) {}
+    try {
+        fetch(CLOUD_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: payload, keepalive: true }).catch(() => {});
+    } catch (e) {}
+}
+
+function applyCloudData(data, updatedAt) {
     suppressCloudSave = true;
     orders = Array.isArray(data.deliveryOrders) ? data.deliveryOrders : [];
     savedReports = Array.isArray(data.savedReports) ? data.savedReports : [];
@@ -1288,6 +1320,9 @@ function applyCloudData(data) {
     localStorage.setItem("deliveryOrders", JSON.stringify(orders));
     localStorage.setItem("savedReports", JSON.stringify(savedReports));
     localStorage.setItem("workerFinancials", JSON.stringify(workerFinancials));
+    if (updatedAt) {
+        try { localStorage.setItem("lastDataUpdate", String(updatedAt)); } catch (e) {}
+    }
     suppressCloudSave = false;
     if (document.getElementById('tabReport') && document.getElementById('tabReport').classList.contains('active')) renderWorkersList();
     if (document.getElementById('tabSaved') && document.getElementById('tabSaved').classList.contains('active')) renderSavedReports();
@@ -1298,10 +1333,10 @@ function applyCloudData(data) {
     const remote = await cloudPull();
     if (remote && remote.updatedAt > 0) {
         if (!localHasData()) {
-            applyCloudData(remote.data);
+            applyCloudData(remote.data, remote.updatedAt);
         } else {
             const localTs = parseInt(localStorage.getItem("lastDataUpdate")) || 0;
-            if ((remote.updatedAt - localTs) > 5000) applyCloudData(remote.data);
+            if ((remote.updatedAt - localTs) > 5000) applyCloudData(remote.data, remote.updatedAt);
             else cloudPush();
         }
     } else if (localHasData()) {
@@ -1313,12 +1348,18 @@ function applyCloudData(data) {
     const orig = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
         orig.call(this, k, v);
-        if (SYNC_KEYS.indexOf(k) !== -1) {
+        if (SYNC_KEYS.indexOf(k) !== -1 && !suppressCloudSave) {
             try { orig.call(this, "lastDataUpdate", String(Date.now())); } catch (e) {}
             scheduleCloudSave();
         }
     };
 })();
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushCloudSave();
+});
+window.addEventListener('pagehide', flushCloudSave);
+window.addEventListener('beforeunload', flushCloudSave);
 // ===== End Cloud Sync =====
 
 // Toast Function
