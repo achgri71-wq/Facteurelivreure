@@ -1076,6 +1076,10 @@ animation: slideUp 0.4s ease forwards;
     </div>
 </div>
 
+<div class="total-card animate-in" id="companyProfitCard" style="margin-bottom:12px;">
+<h3><i class="fas fa-chart-line"></i> أرباح الشركات</h3>
+<div class="total-grid" id="companyProfitGrid"></div>
+</div>
 <div id="workersList"></div>
 <div class="total-card animate-in">
 <h3><i class="fas fa-calculator"></i> المجاميع الكلية</h3>
@@ -1804,6 +1808,67 @@ details.classList.toggle('expanded');
 toggle.classList.toggle('expanded');
 }
 
+function renderCompanyProfits() {
+const stats = {};
+const tSalem = orders.filter(o => o.worker === "mouhamed salem sidi")
+    .reduce((s, o) => s + o.companies.reduce((qs, c) => qs + c.qty, 0), 0);
+
+orders.forEach(o => {
+    const w = o.worker;
+    const q = o.companies.reduce((s, c) => s + c.qty, 0);
+    const del = o.companies.reduce((s, c) => s + c.qty * c.price, 0);
+    let cost = 0;
+    if (w === "ABDERHMANE") {
+        cost = del;
+    } else {
+        cost = q * (parseFloat(o.workerCost) || 0);
+        if ((w === "عثمان" || w === "عتمان" || w === "علي") && q >= 4) cost += 20;
+        if (w === "HASSAN BRAHMI") cost += 2 * tSalem;
+    }
+
+    (o.companies || []).forEach(c => {
+        const name = c.name || "بدون اسم";
+        const cQty = parseInt(c.qty) || 0;
+        const cAmount = cQty * (parseFloat(c.price) || 0);
+        if (!stats[name]) stats[name] = { qty: 0, amount: 0, profit: 0 };
+        stats[name].qty += cQty;
+        stats[name].amount += cAmount;
+        const share = del > 0 ? (cAmount / del) : 0;
+        const cCost = (w === "ABDERHMANE") ? cAmount : (cost * share);
+        const cProfit = (w === "ABDERHMANE") ? cAmount : (cAmount - cCost);
+        stats[name].profit += cProfit;
+    });
+});
+
+const names = Object.keys(stats);
+const grid = document.getElementById("companyProfitGrid");
+const card = document.getElementById("companyProfitCard");
+if (!grid) return;
+
+if (names.length === 0) {
+    grid.innerHTML = `<div class="total-item" style="grid-column:1/-1"><div class="label">لا توجد بيانات</div><div class="value" style="color:var(--text-muted)">0</div></div>`;
+    return;
+}
+
+const preferred = ["Eagle", "Sendit", "Flash"];
+names.sort((a,b) => {
+    const ia = preferred.indexOf(a), ib = preferred.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    return a.localeCompare(b, 'ar');
+});
+
+grid.innerHTML = names.map(name => {
+    const d = stats[name];
+    const color = d.profit < 0 ? 'var(--danger)' : 'var(--success)';
+    return `
+    <div class="total-item">
+        <div class="label">${name}</div>
+        <div class="value" style="color:${color}">${d.profit.toFixed(0)}</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">${d.qty} طلبية • ${d.amount.toFixed(0)} DH</div>
+    </div>`;
+}).join('');
+}
+
 function renderTotals(wData, tRec, tDiff) {
 const t = { Eagle: 0, Sendit: 0, Flash: 0, tQty: 0, tDel: 0, tCost: 0, c1: 0, c2: 0, tCol: 0, bal: 0, aft: 0, prof: 0 };
 for (const w in wData) {
@@ -1813,6 +1878,7 @@ t.tQty += d.tQty; t.tDel += d.tDel; t.tCost += d.tCost;
 t.c1 += d.c1; t.c2 += d.c2; t.tCol += d.tCol;
 t.bal += d.bal; t.aft += d.aft; t.prof += d.prof;
 }
+renderCompanyProfits();
 document.getElementById("totalGrid").innerHTML = `
 <div class="total-item"><div class="label">الطلبيات</div><div class="value" style="color:var(--accent)">${t.tQty}</div></div>
 <div class="total-item"><div class="label">السعر الكلي</div><div class="value">${t.tDel.toFixed(0)}</div></div>

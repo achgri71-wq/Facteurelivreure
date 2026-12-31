@@ -1,6 +1,6 @@
-const CACHE_NAME = 'delivery-app-v6';
-const STATIC_CACHE = 'delivery-static-v6';
-const DYNAMIC_CACHE = 'delivery-dynamic-v6';
+const CACHE_NAME = 'delivery-app-v7';
+const STATIC_CACHE = 'delivery-static-v7';
+const DYNAMIC_CACHE = 'delivery-dynamic-v7';
 
 const STATIC_ASSETS = [
     './',
