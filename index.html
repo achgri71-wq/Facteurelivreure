@@ -1234,9 +1234,19 @@ function localHasData() {
     });
 }
 
+async function _fetchWithTimeout(url, opts = {}, ms = 15000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+        return await fetch(url, { ...opts, signal: ctrl.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 async function cloudPull() {
     try {
-        const res = await fetch(CLOUD_URL + "?t=" + Date.now(), { cache: "no-store" });
+        const res = await _fetchWithTimeout(CLOUD_URL + "?t=" + Date.now(), { cache: "no-store" }, 15000);
         if (!res.ok) return null;
         const txt = (await res.text()).trim();
         if (!txt) return null;
@@ -1271,17 +1281,18 @@ async function cloudPush() {
     setSyncState("syncing");
     try {
         const payload = _buildCloudPayload();
-        const res = await fetch(CLOUD_URL, {
+        const res = await _fetchWithTimeout(CLOUD_URL, {
             method: "POST",
             headers: { "Content-Type": "text/plain" },
             body: payload,
             keepalive: true
-        });
+        }, 20000);
         if (!res.ok) throw new Error(res.status);
         try { localStorage.setItem("lastDataUpdate", String(Date.now())); } catch (e) {}
         setSyncState("ok");
         return true;
     } catch (e) {
+        console.warn('cloudPush failed:', e);
         setSyncState("offline");
         return false;
     } finally {
@@ -1388,10 +1399,16 @@ function applyCloudData(data, updatedAt) {
 })();
 
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushCloudSave();
+    if (document.visibilityState === 'hidden') {
+        flushCloudSave();
+    } else if (document.visibilityState === 'visible' && localHasData()) {
+        // when user comes back, try to sync (pull remote if newer, else push)
+        scheduleCloudSave(300);
+    }
 });
 window.addEventListener('pagehide', flushCloudSave);
 window.addEventListener('beforeunload', flushCloudSave);
+window.addEventListener('online', () => { if (localHasData()) scheduleCloudSave(300); });
 // ===== End Cloud Sync =====
 
 // Toast Function
