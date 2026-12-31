@@ -1210,22 +1210,28 @@ let undoStack = JSON.parse(localStorage.getItem("undoStack")) || [];
 
 // ===== Cloud Sync (textdb.dev) — PC + Phone =====
 const CLOUD_URL = "https://textdb.dev/api/data/delivery-app-6d317bae52d4afab4980d9ba";
-const SYNC_KEYS = ["deliveryOrders", "savedReports", "workerFinancials"];
+const SYNC_KEYS = ["deliveryOrders", "savedReports", "workerFinancials", "totalMoneyInput"];
 let cloudSaveTimer = null;
 let suppressCloudSave = false;
 let _cloudPushInFlight = false;
 
 function readLocal(key, fallback) {
     try {
+        if (key === "totalMoneyInput") {
+            const v = localStorage.getItem(key);
+            return v === null || v === undefined ? (fallback ?? "") : v;
+        }
         const v = JSON.parse(localStorage.getItem(key));
         return v === null || v === undefined ? fallback : v;
     } catch (e) { return fallback; }
 }
 
 function localHasData() {
-    return SYNC_KEYS.some(k => k === "workerFinancials"
-        ? Object.keys(readLocal(k, {})).length > 0
-        : (readLocal(k, []) || []).length > 0);
+    return SYNC_KEYS.some(k => {
+        if (k === "workerFinancials") return Object.keys(readLocal(k, {})).length > 0;
+        if (k === "totalMoneyInput") return String(readLocal(k, "") || "").trim() !== "";
+        return (readLocal(k, []) || []).length > 0;
+    });
 }
 
 async function cloudPull() {
@@ -1251,7 +1257,11 @@ function setSyncState(state) {
 
 function _buildCloudPayload() {
     const data = {};
-    SYNC_KEYS.forEach(k => { data[k] = readLocal(k, k === "workerFinancials" ? {} : []); });
+    SYNC_KEYS.forEach(k => {
+        if (k === "workerFinancials") data[k] = readLocal(k, {});
+        else if (k === "totalMoneyInput") data[k] = readLocal(k, "");
+        else data[k] = readLocal(k, []);
+    });
     return JSON.stringify({ updatedAt: Date.now(), data: data });
 }
 
@@ -1337,12 +1347,17 @@ function applyCloudData(data, updatedAt) {
     localStorage.setItem("deliveryOrders", JSON.stringify(orders));
     localStorage.setItem("savedReports", JSON.stringify(savedReports));
     localStorage.setItem("workerFinancials", JSON.stringify(workerFinancials));
+    const totalMoney = (data.totalMoneyInput === null || data.totalMoneyInput === undefined) ? "" : String(data.totalMoneyInput);
+    localStorage.setItem("totalMoneyInput", totalMoney);
+    const totalMoneyEl = document.getElementById('totalMoneyInput');
+    if (totalMoneyEl) totalMoneyEl.value = totalMoney;
     if (updatedAt) {
         try { localStorage.setItem("lastDataUpdate", String(updatedAt)); } catch (e) {}
     }
     suppressCloudSave = false;
     if (document.getElementById('tabReport') && document.getElementById('tabReport').classList.contains('active')) renderWorkersList();
     if (document.getElementById('tabSaved') && document.getElementById('tabSaved').classList.contains('active')) renderSavedReports();
+    if (typeof updateTotalNetDiff === 'function') updateTotalNetDiff();
     showToast("تم مزامنة البيانات من السحابة", "info");
 }
 
