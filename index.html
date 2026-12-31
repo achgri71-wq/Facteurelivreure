@@ -1084,6 +1084,19 @@ animation: slideUp 0.4s ease forwards;
 <div class="total-card animate-in">
 <h3><i class="fas fa-calculator"></i> المجاميع الكلية</h3>
 <div class="total-grid" id="totalGrid"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
+  <div class="total-item" style="padding:12px;">
+    <div class="label" style="margin-bottom:8px;">المجموع المالي</div>
+    <input id="totalMoneyInput" type="number" step="0.5" placeholder="0" 
+      style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:1.1rem;font-weight:700;text-align:center;font-family:Cairo,sans-serif;outline:none;"
+      oninput="updateTotalNetDiff()" />
+  </div>
+  <div class="total-item" style="padding:12px;">
+    <div class="label" style="margin-bottom:8px;">الفرق الكلي</div>
+    <div class="value" id="totalNetDiff" style="font-size:1.4rem;">0</div>
+    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">المجموع المالي - الفرق</div>
+  </div>
+</div>
 </div>
 <div class="quick-actions">
 <button class="quick-btn" onclick="toggleInlineAddForm()">
@@ -1869,6 +1882,25 @@ grid.innerHTML = names.map(name => {
 }).join('');
 }
 
+function getTotalMoneyInputValue() {
+    const el = document.getElementById('totalMoneyInput');
+    if (!el) return 0;
+    const v = parseFloat(el.value);
+    return isNaN(v) ? 0 : v;
+}
+
+function updateTotalNetDiff() {
+    const input = document.getElementById('totalMoneyInput');
+    const out = document.getElementById('totalNetDiff');
+    if (!out) return;
+    const entered = input ? (parseFloat(input.value) || 0) : 0;
+    const diff = window._lastTotalDiff || 0;
+    const net = entered - diff;
+    out.textContent = net.toFixed(0);
+    out.style.color = net < 0 ? 'var(--danger)' : 'var(--success)';
+    try { localStorage.setItem('totalMoneyInput', input ? (input.value || '') : ''); } catch (e) {}
+}
+
 function renderTotals(wData, tRec, tDiff) {
 const t = { Eagle: 0, Sendit: 0, Flash: 0, tQty: 0, tDel: 0, tCost: 0, c1: 0, c2: 0, tCol: 0, bal: 0, aft: 0, prof: 0 };
 for (const w in wData) {
@@ -1878,6 +1910,7 @@ t.tQty += d.tQty; t.tDel += d.tDel; t.tCost += d.tCost;
 t.c1 += d.c1; t.c2 += d.c2; t.tCol += d.tCol;
 t.bal += d.bal; t.aft += d.aft; t.prof += d.prof;
 }
+window._lastTotalDiff = tDiff;
 renderCompanyProfits();
 document.getElementById("totalGrid").innerHTML = `
 <div class="total-item"><div class="label">الطلبيات</div><div class="value" style="color:var(--accent)">${t.tQty}</div></div>
@@ -1889,6 +1922,10 @@ document.getElementById("totalGrid").innerHTML = `
 <div class="total-item"><div class="label">للشركة</div><div class="value" style="color:${t.bal < 0 ? 'var(--danger)' : 'var(--success)'}">${t.bal.toFixed(0)}</div></div>
 <div class="total-item"><div class="label">الفرق</div><div class="value" style="color:${tDiff < 0 ? 'var(--danger)' : 'var(--success)'}">${tDiff.toFixed(0)}</div></div>
 `;
+const savedMoney = localStorage.getItem('totalMoneyInput');
+const input = document.getElementById('totalMoneyInput');
+if (input && savedMoney !== null && input.value === '') input.value = savedMoney;
+updateTotalNetDiff();
 }
 
 function handleContentEdit(e) {
